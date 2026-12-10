@@ -32,12 +32,18 @@
 </head>
 
 <body class="dark-mode">
+    <header class="topbar">
+        <h1>Player Sprite Creator</h1>
+        <p>Cute Fantasy RPG</p>
+    </header>
+
     <div class="header">
-        <label class="btn btn-primary mb-3">
-            Select Player Folder
-            <input type="file" id="selectFiles" onchange="initializeCharacterAssetsFolder()" style="display: none;"
-                multiple webkitdirectory />
+        <label class="btn btn-secondary mb-3">
+            Choose Different Folder
+            <input type="file" id="selectFiles" style="display: none;" multiple webkitdirectory />
         </label>
+
+        <span id="load-status" style="margin-left: 8px;"></span>
 
         <button id="randomize-selection" class="btn btn-secondary mb-3 ml-2" onclick="randomizeSelections()"
             style="display: none;">🎲 Randomize Outfit</button>
@@ -49,7 +55,7 @@
         <div id="selection" class="d-flex flex-wrap mb-3"></div>
     </div>
 
-    <div class="containers" style="width: 78%;">
+    <div class="containers containers-main">
         <div id="animationsCombined"></div>
         <details id="animationsWithBackground" style="display: none;">
             <summary>Demo View</summary>
@@ -60,7 +66,7 @@
         </details>
     </div>
 
-    <div class="containers" style="width: 20%;">
+    <div class="containers containers-side">
         <!-- Download Button -->
         <div id="export-controls" style="display:none; margin-bottom: 10px; text-align: center; width: 333px;">
             <button id="download-sprite" class="btn btn-success">⬇ Download Sprite Sheet ⬇</button>

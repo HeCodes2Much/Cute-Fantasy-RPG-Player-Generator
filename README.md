@@ -23,6 +23,15 @@ Created by [Kenmi Art](https://kenmi-art.itch.io/)
 
 ---
 
+### 🛠 Setup:
+
+- Put the asset pack's `Player` folder next to `index.html`.
+- Run `node make-manifest.js` to create `Player/manifest.json`. The page reads this list to load the assets automatically.
+- Run `make-manifest.js` again whenever you add, remove or rename Player assets.
+- Use **Choose Different Folder** to load another asset folder. This needs no manifest. Opening `index.html` straight from disk (`file://`) also needs it, since browsers block automatic loading there. Use a local web server instead.
+
+---
+
 ### 💾 Use Cases:
 
 - Quickly generate player avatars and NPCs

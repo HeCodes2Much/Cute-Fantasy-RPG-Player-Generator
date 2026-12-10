@@ -57,6 +57,14 @@ document.getElementById("selectFiles").onchange = function () {
 	initializeCharacterAssetsFolder();
 };
 
+// Path (relative to index.html) of the list of PNGs inside the Player folder.
+// Generate it with: node make-manifest.js
+const PLAYER_FOLDER_URL = "Player/";
+const PLAYER_MANIFEST_URL = PLAYER_FOLDER_URL + "manifest.json";
+
+// Load the Player folder that sits next to index.html, so no upload is needed.
+loadPlayerFolderFromServer();
+
 document.getElementById("toggleNumbers").onchange = function () {
 	// changing toggle numbers affects combined previews + final canvas
 	createCombinedAnimationsPerAnimation();
@@ -65,7 +73,64 @@ document.getElementById("toggleNumbers").onchange = function () {
 	setupCustomDisplay();
 };
 
+function setLoadStatus(text) {
+	const el = document.getElementById("load-status");
+	if (el) el.textContent = text;
+}
+
+// Fetches Player/manifest.json and every PNG it lists, then builds the UI from them.
+// Works when the page is served over http(s); browsers block fetch() on file://,
+// in which case the user falls back to the folder picker.
+async function loadPlayerFolderFromServer() {
+	setLoadStatus("Loading Player assets…");
+	try {
+		const manifestRes = await fetch(PLAYER_MANIFEST_URL, { cache: "no-cache" });
+		if (!manifestRes.ok) throw new Error(`manifest.json returned HTTP ${manifestRes.status}`);
+		const relativePaths = await manifestRes.json();
+
+		const files = await Promise.all(
+			relativePaths.map(async (relPath) => {
+				const url = PLAYER_FOLDER_URL + relPath.split("/").map(encodeURIComponent).join("/");
+				const res = await fetch(url);
+				if (!res.ok) throw new Error(`${relPath} returned HTTP ${res.status}`);
+				const name = relPath.split("/").pop();
+				const blob = await res.blob();
+				return {
+					name,
+					// Same shape as webkitRelativePath so composeResource() works unchanged
+					path: "Player/" + relPath,
+					file: new File([blob], name, { type: "image/png" }),
+				};
+			})
+		);
+
+		buildCharacterAssets(files);
+		setLoadStatus("");
+	} catch (err) {
+		console.warn("Could not auto-load Player folder:", err);
+		setLoadStatus("Player folder not found – use “Choose Different Folder”.");
+	}
+}
+
+// Called when the user picks a folder manually (overrides the default Player folder).
 function initializeCharacterAssetsFolder() {
+	const fileInput = document.getElementById("selectFiles");
+	const selectedFiles = Array.from(fileInput.files).map((file) => ({
+		name: file.name,
+		path: file.webkitRelativePath,
+		file: file,
+	}));
+
+	// Clear the input so picking the same folder again still fires onchange
+	fileInput.value = "";
+
+	if (selectedFiles.length === 0) return;
+	buildCharacterAssets(selectedFiles);
+	setLoadStatus("");
+}
+
+// Builds all asset arrays from a list of { name, path, file } objects and redraws.
+function buildCharacterAssets(selectedFiles) {
 	document.getElementById("export-controls").style.display = "block";
 	document.getElementById("animations-number").style.display = "block";
 	document.getElementById("final-exported-canvas").style.display = "block";
@@ -82,15 +147,7 @@ function initializeCharacterAssetsFolder() {
 	toolsByFolder = {};
 	selectedToolsFolder = {};
 
-	// 🔹 Get new files
-	const fileInput = document.getElementById("selectFiles");
-	const selectedFiles = Array.from(fileInput.files).map((file) => ({
-		name: file.name,
-		path: file.webkitRelativePath,
-		file: file,
-	}));
-
-	// 🔹 Process new files
+	// 🔹 Process files
 	selectedFiles.forEach(composeResource);
 
 	// 🔹 Sort and rebuild UI
@@ -98,9 +155,6 @@ function initializeCharacterAssetsFolder() {
 	initializeOptions();
 	draw();
 	setupCustomDisplay();
-
-	// 🔹 Clear file input so future uploads replace everything
-	fileInput.value = "";
 }
 
 function composeResource(fileObj) {
@@ -210,6 +264,7 @@ function randomizeSelections() {
 			if (!select.multiple && selectedArr.length > 0) {
 				select.value = selectedArr[0];
 			}
+			refreshItemGrid(select);
 		}
 	}
 
@@ -251,6 +306,7 @@ function initializeOptions() {
 					draw();
 				},
 				multiple,
+				arr[0] || [],
 			),
 		);
 	}
@@ -272,7 +328,7 @@ function initializeOptions() {
 	draw();
 }
 
-function renderOptionGroup(label, options, id, selected, onChange, multiple = false) {
+function renderOptionGroup(label, options, id, selected, onChange, multiple = false, items = []) {
 	const group = document.createElement("div");
 	group.className = multiple ? "select-group multi-select" : "select-group single-select";
 
@@ -323,8 +379,97 @@ function renderOptionGroup(label, options, id, selected, onChange, multiple = fa
 		select.appendChild(opt);
 	});
 
+	// Visual picker: the hidden <select> stays the source of truth for draw/randomize/export.
+	select.style.display = "none";
 	group.appendChild(select);
+
+	const grid = document.createElement("div");
+	grid.className = "item-grid";
+	grid.setAttribute("role", "group");
+	grid.setAttribute("aria-label", label);
+
+	normalizedNames.forEach((_, i) => {
+		const optionText = select.options[i].innerText;
+		const file = items[i] && items[i].file;
+
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "item-btn" + (file ? "" : " item-none");
+		btn.dataset.index = i;
+		btn.title = optionText;
+		btn.setAttribute("aria-pressed", "false");
+
+		const thumb = document.createElement("canvas");
+		thumb.className = "item-thumb";
+		thumb.width = frameSize;
+		thumb.height = frameSize;
+		if (file) drawThumbnail(thumb, file);
+		btn.appendChild(thumb);
+
+		const name = document.createElement("span");
+		name.className = "item-name";
+		name.textContent = optionText;
+		btn.appendChild(name);
+
+		btn.addEventListener("click", () => {
+			const opt = select.options[i];
+			opt.selected = multiple ? !opt.selected : true;
+			select.dispatchEvent(new Event("change"));
+			refreshItemGrid(select);
+		});
+
+		grid.appendChild(btn);
+	});
+
+	select._itemGrid = grid;
+	group.appendChild(grid);
+	refreshItemGrid(select);
 	return group;
+}
+
+// Highlights the picker buttons that match the <select>'s current selection.
+function refreshItemGrid(select) {
+	const grid = select._itemGrid;
+	if (!grid) return;
+	grid.querySelectorAll(".item-btn").forEach((btn) => {
+		const on = select.options[btn.dataset.index].selected;
+		btn.classList.toggle("is-selected", on);
+		btn.setAttribute("aria-pressed", on ? "true" : "false");
+	});
+}
+
+// Draws a thumbnail from the first non-empty 64×64 frame in the sheet's top row.
+function drawThumbnail(canvas, file) {
+	const url = URL.createObjectURL(file);
+	const img = new Image();
+	img.onload = () => {
+		const ctx = canvas.getContext("2d");
+		ctx.imageSmoothingEnabled = false;
+
+		// Scratch canvas to test which frames contain visible pixels
+		const probe = document.createElement("canvas");
+		probe.width = frameSize;
+		probe.height = frameSize;
+		const probeCtx = probe.getContext("2d", { willReadFrequently: true });
+
+		const columns = Math.max(1, Math.floor(img.width / frameSize));
+		let chosen = 0;
+		for (let col = 0; col < columns; col++) {
+			probeCtx.clearRect(0, 0, frameSize, frameSize);
+			probeCtx.drawImage(img, col * frameSize, 0, frameSize, frameSize, 0, 0, frameSize, frameSize);
+			const pixels = probeCtx.getImageData(0, 0, frameSize, frameSize).data;
+			let visible = false;
+			for (let a = 3; a < pixels.length; a += 4) {
+				if (pixels[a] > 0) { visible = true; break; }
+			}
+			if (visible) { chosen = col; break; }
+		}
+
+		ctx.drawImage(img, chosen * frameSize, 0, frameSize, frameSize, 0, 0, frameSize, frameSize);
+		URL.revokeObjectURL(url);
+	};
+	img.onerror = () => URL.revokeObjectURL(url);
+	img.src = url;
 }
 
 const frameSize = 64;
