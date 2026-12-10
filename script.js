@@ -41,6 +41,9 @@ var walkIdleRows = [],
 	horseRidingRows = [];
 
 var toolsByFolder = {};
+
+// Picker ids (e.g. "selectedChest") that randomize must leave alone
+const lockedSlots = new Set();
 var selectedToolsFolder = {};
 
 // Selections
@@ -345,16 +348,18 @@ function clearOutfit() {
 }
 
 function randomizeSelections() {
-	selectedPlayerBase = getRandomSelection(playerBase);
-	selectedChest = getRandomSelection(chest);
-	selectedLegs = getRandomSelection(legs);
-	selectedFeet = getRandomSelection(feet);
-	selectedHands = getRandomSelection(hands);
-	selectedHead = getRandomSelection(head);
-	selectedAccessories = getRandomAccessoriesSelection(accessories);
-	selectedMounts = getRandomSelection(mounts);
+	// Locked slots keep their current picks
+	if (!lockedSlots.has("selectedPlayerBase")) selectedPlayerBase = getRandomSelection(playerBase);
+	if (!lockedSlots.has("selectedChest")) selectedChest = getRandomSelection(chest);
+	if (!lockedSlots.has("selectedLegs")) selectedLegs = getRandomSelection(legs);
+	if (!lockedSlots.has("selectedFeet")) selectedFeet = getRandomSelection(feet);
+	if (!lockedSlots.has("selectedHands")) selectedHands = getRandomSelection(hands);
+	if (!lockedSlots.has("selectedHead")) selectedHead = getRandomSelection(head);
+	if (!lockedSlots.has("selectedAccessories")) selectedAccessories = getRandomAccessoriesSelection(accessories);
+	if (!lockedSlots.has("selectedMounts")) selectedMounts = getRandomSelection(mounts);
 
 	Object.keys(toolsByFolder).forEach((folder) => {
+		if (lockedSlots.has(`selectedToolsFolder_${folder}`)) return;
 		selectedToolsFolder[folder] = getRandomToolSelections(toolsByFolder[folder]);
 	});
 
@@ -440,7 +445,30 @@ function renderOptionGroup(label, options, id, selected, onChange, multiple = fa
 
 	const labelElem = document.createElement("label");
 	labelElem.innerText = label;
-	group.appendChild(labelElem);
+
+	const head = document.createElement("div");
+	head.className = "select-head";
+	head.appendChild(labelElem);
+
+	const lockBtn = document.createElement("button");
+	lockBtn.type = "button";
+	lockBtn.className = "lock-btn";
+	lockBtn.title = "Keep this slot when randomizing";
+	const setLockUI = () => {
+		const locked = lockedSlots.has(id);
+		lockBtn.textContent = locked ? "🔒" : "🔓";
+		lockBtn.setAttribute("aria-pressed", locked ? "true" : "false");
+		lockBtn.setAttribute("aria-label", `${locked ? "Unlock" : "Lock"} ${label} for randomize`);
+		group.classList.toggle("is-locked", locked);
+	};
+	lockBtn.addEventListener("click", () => {
+		if (lockedSlots.has(id)) lockedSlots.delete(id);
+		else lockedSlots.add(id);
+		setLockUI();
+	});
+	setLockUI();
+	head.appendChild(lockBtn);
+	group.appendChild(head);
 
 	// Shows how many items are picked in a multi-select group, e.g. "×2"
 	const countElem = document.createElement("span");

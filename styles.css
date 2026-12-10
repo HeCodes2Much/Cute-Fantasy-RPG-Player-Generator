@@ -301,6 +301,46 @@ h3 {
     color: #0b0c12;
 }
 
+/* ===== Slot lock ===== */
+.select-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.select-head label {
+    margin-bottom: 0;
+}
+
+.lock-btn {
+    flex: none;
+    padding: 2px 6px;
+    font-size: 15px;
+    line-height: 1.2;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--text-dim);
+    cursor: pointer;
+}
+
+.lock-btn:hover {
+    border-color: var(--panel-border);
+    color: var(--text);
+}
+
+.lock-btn[aria-pressed="true"] {
+    color: var(--gold);
+    border-color: var(--gold);
+    background: #2f3550;
+}
+
+.select-group.is-locked {
+    border-color: var(--gold);
+}
+
 /* ===== Item picker (thumbnail grid) ===== */
 .item-filter {
     width: 100%;
