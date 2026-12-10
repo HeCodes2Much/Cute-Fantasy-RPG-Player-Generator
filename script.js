@@ -357,6 +357,17 @@ const PRESETS = [
 		tools: { Fishing_Rod: ["Tools/Fishing_Rod/Wooden_Fishing_Rod.png"] },
 	},
 	{
+		name: "Fisherman",
+		slots: {
+			chest: ["Chest/Lumberjack_Shirt/Lumberjack_Shirt_1_Blue.png"],
+			legs: ["Legs/OG_Pants/Pants_1_Blue.png"],
+			feet: ["Feet/Shoes_1_Brown.png"],
+			head: ["Head/Hair_6/Hair_6_Brown.png"],
+			accessories: ["Accessories/Farmer_Hat_1.png"],
+		},
+		tools: { Fishing_Rod: ["Tools/Fishing_Rod/Wooden_Fishing_Rod.png"] },
+	},
+	{
 		name: "Knight",
 		slots: {
 			chest: ["Chest/Plate_Chest/Plate_Chest_Iron.png"],
