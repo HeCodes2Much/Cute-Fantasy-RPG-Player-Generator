@@ -301,6 +301,42 @@ h3 {
     color: #0b0c12;
 }
 
+/* ===== Presets ===== */
+.preset-bar {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+}
+
+.preset-bar::before {
+    content: "Presets";
+    margin-right: 6px;
+    font-size: 17px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+}
+
+.preset-btn {
+    padding: 6px 14px;
+    font-family: inherit;
+    font-size: 17px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.preset-btn:hover,
+.preset-btn:focus-visible {
+    border-color: var(--accent);
+    background: var(--panel-hi);
+}
+
 /* ===== Slot lock ===== */
 .select-head {
     display: flex;

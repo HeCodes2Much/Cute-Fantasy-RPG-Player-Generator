@@ -159,6 +159,7 @@ function buildCharacterAssets(selectedFiles) {
 	document.getElementById("save-outfit").style.display = "inline-block";
 	document.getElementById("load-outfit").style.display = "inline-block";
 	document.getElementById("preview-size-label").style.display = "inline-flex";
+	document.getElementById("preset-bar").style.display = "flex";
 
 	playerBase = [[]];
 	chest = [[]];
@@ -337,6 +338,118 @@ function saveOutfit() {
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// ---------- Presets ----------
+// Each preset lists the asset paths (relative to the Player folder) for its look.
+// Every preset uses the body base below unless it names its own.
+// Other slots a preset doesn't name are cleared. Locked slots are left as they are.
+const DEFAULT_BASE = "Player_Base/Player_Base_animations.png";
+const PRESETS = [
+	{
+		name: "Farmer",
+		slots: {
+			chest: ["Chest/Farmer_Shirt/Farmer_Shirt_1_Blue.png"],
+			legs: ["Legs/Farmer_Pants/Farmer_Pants_1_Black.png"],
+			feet: ["Feet/Shoes_1_Brown.png"],
+			head: ["Head/Hair_1/Hair_1_Brown.png"],
+			accessories: ["Accessories/Farmer_Hat_1.png"],
+		},
+		tools: { Fishing_Rod: ["Tools/Fishing_Rod/Wooden_Fishing_Rod.png"] },
+	},
+	{
+		name: "Knight",
+		slots: {
+			chest: ["Chest/Plate_Chest/Plate_Chest_Iron.png"],
+			legs: ["Legs/Plate_Legs/Plate_Legs_Iron.png"],
+			feet: ["Feet/Shoes_1_Black.png"],
+			head: ["Head/Plate_Helmet_1/Plate_Helmet_1_Iron.png"],
+		},
+		tools: { Iron: ["Tools/Iron/Iron_Sword.png"] },
+	},
+	{
+		name: "Lumberjack",
+		slots: {
+			chest: ["Chest/Lumberjack_Shirt/Lumberjack_Shirt_1_Brown.png"],
+			legs: ["Legs/OG_Pants/Pants_1_Brown.png"],
+			feet: ["Feet/Shoes_1_Brown.png"],
+			head: ["Head/Hair_3/Hair_3_Brown.png"],
+		},
+		tools: { Iron: ["Tools/Iron/Iron_Tools.png"] },
+	},
+	{
+		name: "Archer",
+		slots: {
+			chest: ["Chest/OG_Shirt/Shirt_1_Green.png"],
+			legs: ["Legs/OG_Pants/Pants_1_Green.png"],
+			feet: ["Feet/Shoes_1_Green.png"],
+			head: ["Head/Hair_5/Hair_5_Ginger.png"],
+		},
+		tools: { Bow: ["Tools/Bow/Wooden_Bow.png"] },
+	},
+	{
+		name: "Royal Rider",
+		slots: {
+			chest: ["Chest/Royal_Shirt/Royal_Shirt_1_Purple.png"],
+			legs: ["Legs/Royal_Pants/Royal_Pants_1_Purple.png"],
+			feet: ["Feet/Shoes_1_White.png"],
+			head: ["Head/Hair_2/Hair_2_Blonde.png"],
+			mounts: ["Player_Mounts/Horse/Player_Horse_White.png"],
+		},
+	},
+	{
+		name: "Torchbearer",
+		slots: {
+			chest: ["Chest/OG_Shirt/Shirt_1_Brown.png"],
+			legs: ["Legs/OG_Pants/Pants_1_Brown.png"],
+			feet: ["Feet/Shoes_1_Black.png"],
+			head: ["Head/Hair_4/Hair_4_Grey.png"],
+			hands: ["Hands/Hands_Bare_Lantern_Torch_Idle_Running.png"],
+		},
+	},
+];
+
+// Maps outfit slot names to the picker ids used by the lock buttons
+const SLOT_LOCK_IDS = {
+	playerBase: "selectedPlayerBase",
+	chest: "selectedChest",
+	legs: "selectedLegs",
+	feet: "selectedFeet",
+	hands: "selectedHands",
+	head: "selectedHead",
+	accessories: "selectedAccessories",
+	mounts: "selectedMounts",
+};
+
+function applyPreset(preset) {
+	const current = getOutfit();
+	const slots = {};
+	Object.keys(SLOT_LOCK_IDS).forEach((slot) => {
+		const locked = lockedSlots.has(SLOT_LOCK_IDS[slot]);
+		const fallback = slot === "playerBase" ? [DEFAULT_BASE] : [];
+		slots[slot] = locked ? current.slots[slot] : preset.slots[slot] || fallback;
+	});
+	const tools = {};
+	Object.keys(toolsByFolder).forEach((folder) => {
+		const locked = lockedSlots.has(`selectedToolsFolder_${folder}`);
+		tools[folder] = locked ? current.tools[folder] : (preset.tools || {})[folder] || [];
+	});
+	applyOutfit({ format: OUTFIT_FORMAT, version: 1, slots, tools });
+	setLoadStatus(`Applied “${preset.name}”.`);
+}
+
+function renderPresetBar() {
+	const bar = document.getElementById("preset-bar");
+	PRESETS.forEach((preset) => {
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "preset-btn";
+		btn.textContent = preset.name;
+		btn.addEventListener("click", () => applyPreset(preset));
+		bar.appendChild(btn);
+	});
+}
+
+renderPresetBar();
 
 // Resets every picker to "None" by reusing each group's normal change handler.
 function clearOutfit() {
