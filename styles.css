@@ -291,9 +291,13 @@ h3 {
 }
 
 /* ===== Item picker (thumbnail grid) ===== */
+.item-count {
+    color: var(--accent-hi);
+    text-transform: none;
+}
 .item-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
     gap: 6px;
 }
 
@@ -333,11 +337,11 @@ h3 {
 }
 
 .item-thumb {
-    width: 48px;
-    height: 48px;
+    width: 60px;
+    height: 60px;
     image-rendering: pixelated;
-    background: repeating-conic-gradient(#1a1c2a 0% 25%, #151722 0% 50%) 0 0 / 12px 12px;
-    border-radius: 4px;
+    background: repeating-conic-gradient(#2a2e44 0% 25%, #222639 0% 50%) 0 0 / 12px 12px;
+    border-radius: 6px;
 }
 
 .item-btn.item-none .item-thumb {

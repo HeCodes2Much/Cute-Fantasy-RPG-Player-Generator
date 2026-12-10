@@ -315,7 +315,7 @@ function initializeOptions() {
 	addOptionGroup("Chest", chest, selectedChest, "selectedChest");
 	addOptionGroup("Legs", legs, selectedLegs, "selectedLegs");
 	addOptionGroup("Feet", feet, selectedFeet, "selectedFeet");
-	addOptionGroup("Hands", hands, selectedHands, "selectedHands");
+	addOptionGroup("Hands", hands, selectedHands, "selectedHands", true);
 	addOptionGroup("Head", head, selectedHead, "selectedHead");
 	addOptionGroup("Accessories", accessories, selectedAccessories, "selectedAccessories");
 	addOptionGroup("Mounts", mounts, selectedMounts, "selectedMounts");
@@ -335,6 +335,12 @@ function renderOptionGroup(label, options, id, selected, onChange, multiple = fa
 	const labelElem = document.createElement("label");
 	labelElem.innerText = label;
 	group.appendChild(labelElem);
+
+	// Shows how many items are picked in a multi-select group, e.g. "×2"
+	const countElem = document.createElement("span");
+	countElem.className = "item-count";
+	if (multiple) labelElem.appendChild(countElem);
+	group._countElem = countElem;
 
 	const select = document.createElement("select");
 	select.id = id;
@@ -413,7 +419,17 @@ function renderOptionGroup(label, options, id, selected, onChange, multiple = fa
 
 		btn.addEventListener("click", () => {
 			const opt = select.options[i];
-			opt.selected = multiple ? !opt.selected : true;
+			if (!multiple) {
+				opt.selected = true;
+			} else if (i === 0) {
+				// "None" clears every other pick
+				Array.from(select.options).forEach((o) => (o.selected = o.index === 0));
+			} else {
+				opt.selected = !opt.selected;
+				select.options[0].selected = false;
+				// Nothing left picked: fall back to "None"
+				if (!Array.from(select.options).some((o) => o.selected)) select.options[0].selected = true;
+			}
 			select.dispatchEvent(new Event("change"));
 			refreshItemGrid(select);
 		});
@@ -422,6 +438,7 @@ function renderOptionGroup(label, options, id, selected, onChange, multiple = fa
 	});
 
 	select._itemGrid = grid;
+	select._countElem = group._countElem;
 	group.appendChild(grid);
 	refreshItemGrid(select);
 	return group;
@@ -436,9 +453,15 @@ function refreshItemGrid(select) {
 		btn.classList.toggle("is-selected", on);
 		btn.setAttribute("aria-pressed", on ? "true" : "false");
 	});
+	if (select._countElem) {
+		// Count real picks only; "None" (index 0) is not a pick
+		const picks = Array.from(select.options).filter((o) => o.index > 0 && o.selected).length;
+		select._countElem.textContent = picks > 0 ? ` ×${picks}` : "";
+	}
 }
 
-// Draws a thumbnail from the first non-empty 64×64 frame in the sheet's top row.
+// Draws a thumbnail: the first non-empty frame in the sheet's top row, cropped to its
+// visible pixels and scaled up by a whole number so it fills the tile and stays crisp.
 function drawThumbnail(canvas, file) {
 	const url = URL.createObjectURL(file);
 	const img = new Image();
@@ -446,26 +469,51 @@ function drawThumbnail(canvas, file) {
 		const ctx = canvas.getContext("2d");
 		ctx.imageSmoothingEnabled = false;
 
-		// Scratch canvas to test which frames contain visible pixels
 		const probe = document.createElement("canvas");
 		probe.width = frameSize;
 		probe.height = frameSize;
 		const probeCtx = probe.getContext("2d", { willReadFrequently: true });
 
-		const columns = Math.max(1, Math.floor(img.width / frameSize));
-		let chosen = 0;
-		for (let col = 0; col < columns; col++) {
+		// Returns the visible bounding box of a frame, or null if it is empty
+		const boundsOfFrame = (col) => {
 			probeCtx.clearRect(0, 0, frameSize, frameSize);
 			probeCtx.drawImage(img, col * frameSize, 0, frameSize, frameSize, 0, 0, frameSize, frameSize);
-			const pixels = probeCtx.getImageData(0, 0, frameSize, frameSize).data;
-			let visible = false;
-			for (let a = 3; a < pixels.length; a += 4) {
-				if (pixels[a] > 0) { visible = true; break; }
+			const px = probeCtx.getImageData(0, 0, frameSize, frameSize).data;
+			let minX = frameSize, minY = frameSize, maxX = -1, maxY = -1;
+			for (let y = 0; y < frameSize; y++) {
+				for (let x = 0; x < frameSize; x++) {
+					if (px[(y * frameSize + x) * 4 + 3] > 0) {
+						if (x < minX) minX = x;
+						if (x > maxX) maxX = x;
+						if (y < minY) minY = y;
+						if (y > maxY) maxY = y;
+					}
+				}
 			}
-			if (visible) { chosen = col; break; }
+			return maxX < 0 ? null : { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+		};
+
+		const columns = Math.max(1, Math.floor(img.width / frameSize));
+		let box = null;
+		let chosen = 0;
+		for (let col = 0; col < columns && !box; col++) {
+			box = boundsOfFrame(col);
+			chosen = col;
+		}
+		if (!box) {
+			URL.revokeObjectURL(url);
+			return;
 		}
 
-		ctx.drawImage(img, chosen * frameSize, 0, frameSize, frameSize, 0, 0, frameSize, frameSize);
+		// Whole-number scale so pixels stay square; bottom-align so characters stand on the same line
+		const scale = Math.max(1, Math.floor(Math.min(canvas.width / box.w, canvas.height / box.h)));
+		const dw = box.w * scale;
+		const dh = box.h * scale;
+		const dx = Math.floor((canvas.width - dw) / 2);
+		const dy = canvas.height - dh - 2;
+		const sx = chosen * frameSize + box.x;
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		ctx.drawImage(img, sx, box.y, box.w, box.h, dx, dy, dw, dh);
 		URL.revokeObjectURL(url);
 	};
 	img.onerror = () => URL.revokeObjectURL(url);
