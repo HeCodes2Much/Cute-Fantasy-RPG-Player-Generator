@@ -65,6 +65,23 @@ const PLAYER_MANIFEST_URL = PLAYER_FOLDER_URL + "manifest.json";
 // Load the Player folder that sits next to index.html, so no upload is needed.
 loadPlayerFolderFromServer();
 
+document.getElementById("loadOutfitInput").addEventListener("change", async (e) => {
+	const file = e.target.files[0];
+	e.target.value = "";
+	if (!file) return;
+	try {
+		applyOutfit(JSON.parse(await file.text()));
+		setLoadStatus("Outfit loaded.");
+	} catch (err) {
+		console.warn("Could not load outfit:", err);
+		setLoadStatus("That file isn't a valid outfit.");
+	}
+});
+
+document.getElementById("previewSize").addEventListener("input", (e) => {
+	document.documentElement.style.setProperty("--preview-size", e.target.value + "px");
+});
+
 document.getElementById("toggleNumbers").onchange = function () {
 	// changing toggle numbers affects combined previews + final canvas
 	createCombinedAnimationsPerAnimation();
@@ -135,6 +152,10 @@ function buildCharacterAssets(selectedFiles) {
 	document.getElementById("animations-number").style.display = "block";
 	document.getElementById("final-exported-canvas").style.display = "block";
 	document.getElementById("randomize-selection").style.display = "inline-block";
+	document.getElementById("clear-outfit").style.display = "inline-block";
+	document.getElementById("save-outfit").style.display = "inline-block";
+	document.getElementById("load-outfit").style.display = "inline-block";
+	document.getElementById("preview-size-label").style.display = "inline-flex";
 
 	playerBase = [[]];
 	chest = [[]];
@@ -239,6 +260,90 @@ function getRandomAccessoriesSelection(arr) {
 	return [randomIndex];
 }
 
+// ---------- Save / load outfit ----------
+// Assets are stored by their path inside the Player folder, so a saved outfit
+// still loads correctly even if the asset list changes order.
+const OUTFIT_FORMAT = "cute-fantasy-outfit";
+
+function assetKey(fileObj) {
+	return fileObj.path ? fileObj.path.split("/").slice(1).join("/") : fileObj.name;
+}
+
+// Keys of the picked (non-"None") assets in a flat list
+function pickedKeys(items, selected) {
+	return (selected || []).filter((i) => i > 0 && items[i]).map((i) => assetKey(items[i]));
+}
+
+// Indices in a flat list for saved keys; falls back to "None" when nothing matches
+function indicesFor(items, keys) {
+	const found = (keys || [])
+		.map((k) => items.findIndex((f, i) => i > 0 && f && assetKey(f) === k))
+		.filter((i) => i > 0);
+	return found.length ? found : [0];
+}
+
+function getOutfit() {
+	const slots = {
+		playerBase: pickedKeys(playerBase[0], selectedPlayerBase),
+		chest: pickedKeys(chest[0], selectedChest),
+		legs: pickedKeys(legs[0], selectedLegs),
+		feet: pickedKeys(feet[0], selectedFeet),
+		hands: pickedKeys(hands[0], selectedHands),
+		head: pickedKeys(head[0], selectedHead),
+		accessories: pickedKeys(accessories[0], selectedAccessories),
+		mounts: pickedKeys(mounts[0], selectedMounts),
+	};
+	const tools = {};
+	Object.keys(toolsByFolder).forEach((folder) => {
+		tools[folder] = pickedKeys(toolsByFolder[folder], selectedToolsFolder[folder]);
+	});
+	return { format: OUTFIT_FORMAT, version: 1, slots, tools };
+}
+
+function applyOutfit(outfit) {
+	if (!outfit || outfit.format !== OUTFIT_FORMAT || !outfit.slots) {
+		throw new Error("Not a Cute Fantasy outfit file");
+	}
+	const slots = outfit.slots;
+	// Single-select groups keep only their first saved pick
+	const first = (arr) => arr.slice(0, 1);
+	selectedPlayerBase = first(indicesFor(playerBase[0], slots.playerBase));
+	selectedChest = first(indicesFor(chest[0], slots.chest));
+	selectedLegs = first(indicesFor(legs[0], slots.legs));
+	selectedFeet = first(indicesFor(feet[0], slots.feet));
+	selectedHands = indicesFor(hands[0], slots.hands);
+	selectedHead = first(indicesFor(head[0], slots.head));
+	selectedAccessories = first(indicesFor(accessories[0], slots.accessories));
+	selectedMounts = first(indicesFor(mounts[0], slots.mounts));
+	Object.keys(toolsByFolder).forEach((folder) => {
+		selectedToolsFolder[folder] = indicesFor(toolsByFolder[folder], (outfit.tools || {})[folder]);
+	});
+
+	clearToolCheckCache();
+	initializeOptions();
+	draw();
+	setupCustomDisplay();
+}
+
+function saveOutfit() {
+	const blob = new Blob([JSON.stringify(getOutfit(), null, 2)], { type: "application/json" });
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = "my-outfit.json";
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Resets every picker to "None" by reusing each group's normal change handler.
+function clearOutfit() {
+	document.querySelectorAll("#selection select").forEach((select) => {
+		Array.from(select.options).forEach((o) => (o.selected = o.index === 0));
+		select.dispatchEvent(new Event("change"));
+		refreshItemGrid(select);
+	});
+}
+
 function randomizeSelections() {
 	selectedPlayerBase = getRandomSelection(playerBase);
 	selectedChest = getRandomSelection(chest);
@@ -249,9 +354,9 @@ function randomizeSelections() {
 	selectedAccessories = getRandomAccessoriesSelection(accessories);
 	selectedMounts = getRandomSelection(mounts);
 
-	// Object.keys(toolsByFolder).forEach(folder => {
-	//     selectedToolsFolder[folder] = getRandomToolSelections(toolsByFolder[folder]);
-	// });
+	Object.keys(toolsByFolder).forEach((folder) => {
+		selectedToolsFolder[folder] = getRandomToolSelections(toolsByFolder[folder]);
+	});
 
 	// Update all the <select> elements to reflect the new selections
 	function updateSelect(id, selectedArr) {
@@ -277,9 +382,10 @@ function randomizeSelections() {
 	updateSelect("selectedAccessories", selectedAccessories);
 	updateSelect("selectedMounts", selectedMounts);
 
-	// Object.keys(toolsByFolder).forEach(folder => {
-	//     updateSelect(`selectedToolsFolder_${folder}`, selectedToolsFolder[folder]);
-	// });
+	Object.keys(toolsByFolder).forEach((folder) => {
+		updateSelect(`selectedToolsFolder_${folder}`, selectedToolsFolder[folder]);
+	});
+	clearToolCheckCache();
 
 	draw();
 }
@@ -440,6 +546,23 @@ function renderOptionGroup(label, options, id, selected, onChange, multiple = fa
 	select._itemGrid = grid;
 	select._countElem = group._countElem;
 	group.appendChild(grid);
+
+	if (normalizedNames.length > 8) {
+		const filter = document.createElement("input");
+		filter.type = "search";
+		filter.className = "item-filter";
+		filter.placeholder = "Filter…";
+		filter.setAttribute("aria-label", `Filter ${label}`);
+		filter.addEventListener("input", () => {
+			const query = filter.value.trim().toLowerCase();
+			grid.querySelectorAll(".item-btn").forEach((btn) => {
+				// "None" (index 0) always stays visible
+				btn.hidden = btn.dataset.index !== "0" && !!query && !btn.title.toLowerCase().includes(query);
+			});
+		});
+		group.insertBefore(filter, grid);
+	}
+
 	refreshItemGrid(select);
 	return group;
 }

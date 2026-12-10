@@ -22,6 +22,7 @@
 
 /* ===== Theme tokens ===== */
 :root {
+    --preview-size: 96px;
     --bg-1: #1d1f2b;
     --bg-2: #12131b;
     --panel: #232636;
@@ -107,6 +108,16 @@ h3 {
     gap: 12px;
     align-items: center;
     margin-bottom: 22px;
+}
+
+#preview-size-label {
+    color: var(--text-dim);
+    font-size: 16px;
+}
+
+#preview-size-label input {
+    accent-color: var(--accent);
+    width: 120px;
 }
 
 #load-status {
@@ -291,6 +302,26 @@ h3 {
 }
 
 /* ===== Item picker (thumbnail grid) ===== */
+.item-filter {
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    font-family: inherit;
+    font-size: 16px;
+    color: var(--text);
+    background: var(--field);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+}
+
+.item-filter:focus {
+    border-color: var(--accent);
+    outline: none;
+}
+
+.item-btn[hidden] {
+    display: none;
+}
 .item-count {
     color: var(--accent-hi);
     text-transform: none;
@@ -411,7 +442,7 @@ h3 {
     border-radius: 8px;
     border: 1px solid var(--panel-border);
     background: var(--panel);
-    width: 80px;
+    width: var(--preview-size, 96px);
     height: auto;
     margin: 4px;
     image-rendering: pixelated;

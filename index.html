@@ -48,6 +48,22 @@
         <button id="randomize-selection" class="btn btn-secondary mb-3 ml-2" onclick="randomizeSelections()"
             style="display: none;">🎲 Randomize Outfit</button>
 
+        <button id="clear-outfit" class="btn btn-secondary mb-3" onclick="clearOutfit()"
+            style="display: none;">✖ Clear Outfit</button>
+
+        <button id="save-outfit" class="btn btn-secondary mb-3" onclick="saveOutfit()"
+            style="display: none;">💾 Save Outfit</button>
+
+        <label id="load-outfit" class="btn btn-secondary mb-3" style="display: none;">
+            📂 Load Outfit
+            <input type="file" id="loadOutfitInput" accept=".json,application/json" style="display: none;" />
+        </label>
+
+        <label id="preview-size-label" style="display: none; align-items: center; gap: 8px;">
+            Preview size
+            <input type="range" id="previewSize" min="64" max="160" value="96" />
+        </label>
+
         <label id="animations-number" style="display:none; margin-bottom:8px;">
             <input type="checkbox" id="toggleNumbers" />
             Show animation numbers.
