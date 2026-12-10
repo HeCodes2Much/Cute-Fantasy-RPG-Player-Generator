@@ -98,6 +98,61 @@ function setLoadStatus(text) {
 	if (el) el.textContent = text;
 }
 
+// ---------- Shareable outfit link ----------
+// The outfit lives in the URL fragment (#outfit=...). Browsers never send the
+// fragment to a server, so the link stays between the people who share it.
+function encodeOutfitForLink(outfit) {
+	const bytes = new TextEncoder().encode(JSON.stringify(outfit));
+	let binary = "";
+	bytes.forEach((b) => (binary += String.fromCharCode(b)));
+	return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeOutfitFromLink(token) {
+	const base64 = token.replace(/-/g, "+").replace(/_/g, "/");
+	const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+	return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function outfitLinkFromCurrent() {
+	return location.href.split("#")[0] + "#outfit=" + encodeOutfitForLink(getOutfit());
+}
+
+// Outfit read from the link when the page opened; applied once the assets exist.
+let pendingLinkOutfit = null;
+(function readOutfitFromLink() {
+	const match = location.hash.match(/^#outfit=([A-Za-z0-9_-]+)$/);
+	if (!match) return;
+	try {
+		pendingLinkOutfit = decodeOutfitFromLink(match[1]);
+	} catch (err) {
+		console.warn("Could not read outfit link:", err);
+	}
+})();
+
+function applyPendingLinkOutfit() {
+	if (!pendingLinkOutfit) return;
+	const outfit = pendingLinkOutfit;
+	pendingLinkOutfit = null;
+	try {
+		applyOutfit(outfit);
+		setLoadStatus("Outfit loaded from link.");
+	} catch (err) {
+		console.warn("Outfit link is not valid:", err);
+		setLoadStatus("That outfit link isn't valid.");
+	}
+}
+
+async function copyOutfitLink() {
+	const link = outfitLinkFromCurrent();
+	try {
+		await navigator.clipboard.writeText(link);
+		setLoadStatus("Outfit link copied.");
+	} catch (err) {
+		window.prompt("Copy this outfit link:", link);
+	}
+}
+
 // Fetches Player/manifest.json and every PNG it lists, then builds the UI from them.
 // Works when the page is served over http(s); browsers block fetch() on file://,
 // in which case the user falls back to the folder picker.
@@ -158,6 +213,7 @@ function buildCharacterAssets(selectedFiles) {
 	document.getElementById("clear-outfit").style.display = "inline-block";
 	document.getElementById("save-outfit").style.display = "inline-block";
 	document.getElementById("load-outfit").style.display = "inline-block";
+	document.getElementById("copy-outfit-link").style.display = "inline-block";
 	document.getElementById("preview-size-label").style.display = "inline-flex";
 	document.getElementById("preset-bar").style.display = "flex";
 
@@ -180,6 +236,7 @@ function buildCharacterAssets(selectedFiles) {
 	initializeOptions();
 	draw();
 	setupCustomDisplay();
+	applyPendingLinkOutfit();
 }
 
 function composeResource(fileObj) {

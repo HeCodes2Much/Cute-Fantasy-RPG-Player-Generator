@@ -59,6 +59,9 @@
             <input type="file" id="loadOutfitInput" accept=".json,application/json" style="display: none;" />
         </label>
 
+        <button id="copy-outfit-link" class="btn btn-secondary mb-3" onclick="copyOutfitLink()"
+            style="display: none;">🔗 Copy Outfit Link</button>
+
         <label id="preview-size-label" style="display: none; align-items: center; gap: 8px;">
             Preview size
             <input type="range" id="previewSize" min="64" max="160" value="96" />
